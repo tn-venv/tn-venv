@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-12
+
 ### Changed
 - Change main repo to [`tn-venv/tn-venv`](https://github.com/tn-venv/tn-venv).
 - Change main docs url to [`tn-venv.github.io/tn-venv`](https://tn-venv.github.io/tn-venv).
