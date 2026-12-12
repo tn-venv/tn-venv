@@ -19,7 +19,7 @@ remain importable using the Python standard library alone.
 ## Development setup
 
 ```bash
-git clone https://github.com/tokenoodle-everything/tn-venv.git
+git clone https://github.com/tn-venv/tn-venv.git
 cd tn-venv
 tn-venv .venv --with pytest
 # Windows:  .venv\Scripts\activate.bat

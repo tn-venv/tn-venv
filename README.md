@@ -49,7 +49,7 @@ pip install tn-venv
 Or directly from the repo:
 
 ```bash
-pip install git+https://github.com/tokenoodle-everything/tn-venv.git
+pip install git+https://github.com/tn-venv/tn-venv.git
 ```
 
 This installs two console scripts:

@@ -26,7 +26,7 @@ and makes `python -m tn_venv` available.
 ## From source
 
 ```console
-$ git clone https://github.com/tokenoodle-everything/tn-venv.git
+$ git clone https://github.com/tn-venv/tn-venv.git
 $ cd tn-venv
 $ pip install .
 ```

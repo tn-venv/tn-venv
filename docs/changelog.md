@@ -6,6 +6,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- Change main repo to [`tn-venv/tn-venv`](https://github.com/tn-venv/tn-venv)
+
 ## [1.2.0] — 2026-12-05
 
 ### Added
@@ -184,7 +187,7 @@ file `tn_venv/plugins/registry.py`. Change its import source from the
   configuration in `pyproject.toml` and a `pyrefly-typecheck` GitHub
   Actions workflow.
 - `CONTRIBUTORS` file listing core contributors.
-  Closes [#2](https://github.com/tokenoodle-everything/tn-venv/issues/2).
+  Closes [#2](https://github.com/tn-venv/tn-venv/issues/2).
 - Version stamp (`Version: 1.0`) in `License.txt`.
 - Full documentation site under `docs/` (Sphinx + MyST): user guide, CLI /
   env-var / config-file references, architecture and extension manuals,
@@ -199,17 +202,17 @@ file `tn_venv/plugins/registry.py`. Change its import source from the
   as a backwards-compatible alias.
 
 ### Fixed
-- Fixes [#6](https://github.com/tokenoodle-everything/tn-venv/issues/6).
-- Fixes [#7](https://github.com/tokenoodle-everything/tn-venv/issues/7).
-- Fixes [#4](https://github.com/tokenoodle-everything/tn-venv/issues/4).
-- Fixes [#5](https://github.com/tokenoodle-everything/tn-venv/issues/5).
+- Fixes [#6](https://github.com/tn-venv/tn-venv/issues/6).
+- Fixes [#7](https://github.com/tn-venv/tn-venv/issues/7).
+- Fixes [#4](https://github.com/tn-venv/tn-venv/issues/4).
+- Fixes [#5](https://github.com/tn-venv/tn-venv/issues/5).
   For the time being, comment out this constant.
 - `Options.from_mapping` normalises explicit `None` values for list options
   (`python`, `extra_search_dir`, `seed_packages`, `requirements`,
   `activators`) to empty lists *before* filtering; previously the
   normalisation loop was dead code and could never run.
-  Fixes [#8](https://github.com/tokenoodle-everything/tn-venv/issues/8).
-- Fixes [#9](https://github.com/tokenoodle-everything/tn-venv/issues/9).
+  Fixes [#8](https://github.com/tn-venv/tn-venv/issues/8).
+- Fixes [#9](https://github.com/tn-venv/tn-venv/issues/9).
 - Type errors reported by pyrefly and mypy in the discovery providers:
   `winreg` attribute access in `windows_registry`, and the
   `subprocess.run` overload, possibly-unbound variable, and regex
@@ -218,7 +221,7 @@ file `tn_venv/plugins/registry.py`. Change its import source from the
   `discovery.python_info`.
 - Type errors reported by pyrefly in `cli` and `report`.
 - Correct the `--dry-run` example output in the configuration guide.
-  Fixes [#1](https://github.com/tokenoodle-everything/tn-venv/issues/1).
+  Fixes [#1](https://github.com/tn-venv/tn-venv/issues/1).
 - Documentation build configuration (`docs/conf.py`,
   `docs/requirements.txt`).
 - Contact email in `SECURITY.md`.

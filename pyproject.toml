@@ -28,9 +28,9 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/tokenoodle-everything/tn-venv"
-Documentation = "http://tn-venv.tokenoodle.com/"
-Source = "https://github.com/tokenoodle-everything/tn-venv"
+Homepage = "https://github.com/tn-venv/tn-venv"
+Documentation = "WAIT"
+Source = "https://github.com/tn-venv/tn-venv"
 
 [project.scripts]
 tn-venv = "tn_venv.cli:main"

@@ -19,7 +19,7 @@ repository root, and participation is governed by the
 ## Workflow
 
 ```console
-$ git clone https://github.com/tokenoodle-everything/tn-venv.git
+$ git clone https://github.com/tn-venv/tn-venv.git
 $ cd tn-venv
 $ tn-venv .venv --with pytest          # dogfood: create the dev env with tn-venv itself
 $ .venv\Scripts\activate.bat           # or: source .venv/bin/activate

@@ -6,7 +6,7 @@
 **Please do not open a public GitHub issue for security reports.**
 
 Instead, report it privately through
-[GitHub Security Advisories](https://github.com/tokenoodle-everything/tn-venv/security/advisories/new)
+[GitHub Security Advisories](https://github.com/tn-venv/tn-venv/security/advisories/new)
 (Security → Advisories → "Report a vulnerability"), or email the
 maintainers at **security@tokenoodle.com** — whichever you prefer.
 
