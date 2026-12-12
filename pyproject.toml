@@ -29,7 +29,7 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/tn-venv/tn-venv"
-Documentation = "WAIT"
+Documentation = "https://tn-venv.github.io/tn-venv"
 Source = "https://github.com/tn-venv/tn-venv"
 
 [project.scripts]
