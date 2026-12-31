@@ -26,7 +26,6 @@ activate with: .\.venv\Scripts\Activate.ps1  (PowerShell)  |  .\.venv\Scripts\ac
 | | `tn-venv` | stdlib `venv` | `virtualenv` |
 |---|---|---|---|
 | Zero runtime dependencies | ✅ | ✅ | ❌ |
-| Ships `pip`, `setuptools`, `wheel` after creation | ✅ | ❌ (3.12+) | ✅ |
 | Generates activation scripts for **bash / zsh / fish / csh / Nushell / PowerShell / cmd** | ✅ | bash + PowerShell | 5 shells |
 | Discovers interpreters from PATH, registry, `py` launcher, `uv`, `pyenv` | ✅ | ❌ | partial |
 | Pin or upgrade pip from the index | ✅ | ❌ | ✅ |
