@@ -57,7 +57,7 @@ if (-not $env:VIRTUAL_ENV_DISABLE_PROMPT) {
 
     function global:prompt {
         # Add the virtualenv prefix to the current prompt.
-        Write-Host -NoNewline -ForegroundColor Green "(__VENV_PROMPT__) "
+        Write-Host -NoNewline -ForegroundColor Green "(__VENV_PROMPT_PS_ESC__) "
         _old_virtual_prompt
     }
     $env:VIRTUAL_ENV_PROMPT = __VENV_PROMPT_PS__

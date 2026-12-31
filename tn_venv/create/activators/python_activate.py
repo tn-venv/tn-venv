@@ -34,7 +34,7 @@ os.environ["PATH"] = os.pathsep.join(
     [bin_abs_path] + os.environ.get("PATH", "").split(os.pathsep)
 )
 os.environ["VIRTUAL_ENV"] = base  # virtual env is right above bin directory
-os.environ["VIRTUAL_ENV_PROMPT"] = "__VENV_PROMPT__"
+os.environ["VIRTUAL_ENV_PROMPT"] = "__VENV_PROMPT_PY__"
 
 # add the virtual environments libraries to the host python import mechanism
 prev_length = len(sys.path)

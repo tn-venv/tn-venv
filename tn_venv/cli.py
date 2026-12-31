@@ -281,13 +281,26 @@ def _render_command(dest: str, raw_args: list[str] | None = None) -> str:
     ``create_venv(...)``) runs inside a host program whose ``sys.argv``
     belongs to that program — writing those arguments into
     ``pyvenv.cfg`` would record a bogus (and possibly sensitive) command.
+
+    Credentials embedded in a URL (``--with git+https://user:token@host/…``)
+    are redacted: the command line is written to disk and outlives the
+    shell session, so a token must not end up in it.
     """
     if raw_args is None:
         raw_args = sys.argv[1:]
     argv = [sys.executable, "-m", "tn_venv", *[a for a in raw_args if a != ""]]
     if dest not in argv:
         argv.append(dest)
-    return " ".join(argv)
+    return " ".join(_redact_secrets(a) for a in argv)
+
+
+#: Matches the ``user:password@`` part of a URL inside an argument.
+_URL_CREDENTIALS = re.compile(r"(?<=://)([^/\s:@]+):([^/\s@]+)@")
+
+
+def _redact_secrets(arg: str) -> str:
+    """Replace the password in any URL inside *arg* with ``***``."""
+    return _URL_CREDENTIALS.sub(r"\1:***@", arg)
 
 
 def _list_pythons(reporter: Reporter) -> int:

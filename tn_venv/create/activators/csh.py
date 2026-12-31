@@ -14,17 +14,17 @@ alias deactivate 'test $?_OLD_VIRTUAL_PATH != 0 && setenv PATH "$_OLD_VIRTUAL_PA
 # Unset irrelevant variables.
 deactivate nondestructive
 
-setenv VIRTUAL_ENV "__VENV_DIR__"
+setenv VIRTUAL_ENV "__VENV_DIR_CSH__"
 
 set _OLD_VIRTUAL_PATH="$PATH:q"
 setenv PATH "$VIRTUAL_ENV:q/__VENV_BIN_NAME_SLASH__:$PATH:q"
 
 
 
-if ("__VENV_PROMPT__" != "") then
-    set env_name = "__VENV_PROMPT__"
+if ("__VENV_PROMPT_CSH__" != "") then
+    set env_name = "__VENV_PROMPT_CSH__"
 else
-    set env_name = '__VENV_NAME__'
+    set env_name = '__VENV_NAME_CSH__'
 endif
 
 if ( $?VIRTUAL_ENV_DISABLE_PROMPT ) then

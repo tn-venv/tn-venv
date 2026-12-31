@@ -49,6 +49,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`tn_venv.cli_run([...])`, `create_venv(...)`) recorded the *host*
   program's arguments — potentially including secrets — instead of
   tn-venv's own.
+- **Activation scripts escape the prompt before writing it out.** The
+  prompt was interpolated into the generated shell scripts verbatim, so a
+  value containing a double quote could close the surrounding string and
+  let the remainder of the line run as a command when the script was
+  sourced. Each shell now gets the escaping it actually needs — POSIX
+  shells escape `"`, `\`, `$` and `` ` ``; csh additionally escapes the
+  backtick it expands inside double quotes; PowerShell uses its own
+  backtick rules; cmd.exe escapes `%`; and `activate_this.py` escapes the
+  Python string literal. An ordinary prompt is still displayed unchanged,
+  without stray quotes.
+- **Passwords embedded in a URL are redacted in the recorded command.**
+  `tn-venv --with git+https://user:token@host/…` wrote the token verbatim
+  into `pyvenv.cfg`, where it outlived the shell session. The password is
+  now replaced with `***`.
 - **A lock file that cannot be created fails fast.** When the destination
   is not writable, creation used to spin for the full 120-second timeout
   and then report a confusing "timed out waiting for lock". It now fails
@@ -65,6 +79,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `--clear` and destination validation now have dedicated regression tests
   covering source-directory protection, root/home refusal, and empty
   directories.
+- Regression tests for prompt escaping across every activation script
+  (bash, csh, fish, Nushell, PowerShell and `activate_this.py`), and for
+  the redaction of URL credentials in the recorded command.
+- Per-shell escaping helpers on the activator base class
+  (`_escape_double_quoted`, `_escape_csh_double_quoted`,
+  `_escape_ps_double_quoted`, `_escape_nu_string`, `_escape_nu_raw_string`,
+  `_escape_batch`, `_escape_python_string`).
 - A "Safety rails" section in `README.md` listing every destructive-action
   guard.
 - The test suite runs on Windows and macOS in CI, not just Linux. The

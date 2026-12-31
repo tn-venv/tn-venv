@@ -57,9 +57,9 @@ fi
 
 if [ -z "${VIRTUAL_ENV_DISABLE_PROMPT:-}" ] ; then
     _OLD_VIRTUAL_PS1="${PS1:-}"
-    PS1="(__VENV_PROMPT__) ${PS1:-}"
+    PS1="(__VENV_PROMPT_ESC__) ${PS1:-}"
     export PS1
-    VIRTUAL_ENV_PROMPT="(__VENV_PROMPT__) "
+    VIRTUAL_ENV_PROMPT="(__VENV_PROMPT_ESC__) "
     export VIRTUAL_ENV_PROMPT
 fi
 

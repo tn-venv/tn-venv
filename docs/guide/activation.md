@@ -64,6 +64,16 @@ learns to keep it. To suppress prompt modification at activation time,
 without changing the scripts, set `VIRTUAL_ENV_DISABLE_PROMPT` to any
 non-empty value before sourcing.
 
+The prompt is escaped for the shell it is written into, so it is safe to
+use a value that contains quotes or shell metacharacters:
+
+```console
+$ tn-venv .venv --prompt 'api-dev (v2)'
+```
+
+The generated script contains the escaped form, and the prompt is
+displayed exactly as you typed it.
+
 ## activate_this.py
 
 `activate_this.py` activates an environment **inside an already-running

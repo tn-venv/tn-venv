@@ -291,6 +291,23 @@ def test_render_command_uses_supplied_args(monkeypatch: pytest.MonkeyPatch) -> N
     assert "myenv" in rendered
 
 
+def test_render_command_redacts_url_credentials() -> None:
+    """A password embedded in a URL must not be written to disk."""
+    rendered = cli._render_command(
+        "myenv",
+        ["--with", "git+https://user:SECRETTOKEN123@github.com/acme/private.git"],
+    )
+    assert "SECRETTOKEN123" not in rendered
+    assert "user:***@github.com" in rendered
+
+
+def test_render_command_keeps_credential_free_urls() -> None:
+    """A URL without a password must be left alone."""
+    url = "https://github.com/acme/private.git"
+    rendered = cli._render_command("myenv", ["--with", url])
+    assert url in rendered
+
+
 def test_resolve_options_records_the_real_arguments(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

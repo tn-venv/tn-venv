@@ -15,7 +15,7 @@ export-env {
     }
 
     let is_windows = ($nu.os-info.name | str downcase) == "windows"
-    let virtual_env = r#'__VENV_DIR__'#
+    let virtual_env = r#'__VENV_DIR_NU__'#
     let bin = r#'__VENV_BIN_NAME_SLASH__'#
     let path_sep = (char esep)
     let venv_path = ([$virtual_env $bin] | path join)
@@ -32,12 +32,12 @@ export-env {
     let old_prompt = (if (has-env "VIRTUAL_ENV_PROMPT_OLD") { $env.VIRTUAL_ENV_PROMPT_OLD } else { "" })
 
     $env.VIRTUAL_ENV = $virtual_env
-    $env.VIRTUAL_ENV_PROMPT = "__VENV_PROMPT__"
+    $env.VIRTUAL_ENV_PROMPT = "__VENV_PROMPT_NU__"
     $env.PATH = $new_path
 
     # If there is no default prompt, then only the env is printed in the prompt
     $env.PROMPT_COMMAND = {||
-        let virtual_prompt = (if ("__VENV_PROMPT__" == "") { "" } else { $"(__VENV_PROMPT__) " })
+        let virtual_prompt = (if ("__VENV_PROMPT_NU__" == "") { "" } else { $"(__VENV_PROMPT_NU__) " })
         $virtual_prompt
     }
 }

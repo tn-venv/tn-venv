@@ -38,7 +38,7 @@ tn-venv-version = your.release.version
 | `implementation` | `sys.implementation.name` of the base interpreter (`cpython`, `pypy`, …) |
 | `version_info` | full `major.minor.micro` (mirrors virtualenv's key of the same name) |
 | `base-executable` | path to `sys._base_executable` — the binary that was actually copied or linked |
-| `command` | the full command line that created the environment, for forensics and reproduction |
+| `command` | the full command line that created the environment, for forensics and reproduction; passwords embedded in a URL are replaced with `***` |
 | `tn-venv` | the version of tn-venv that created the environment |
 | `tn-venv-version` | the version of tn-venv that created by plugin `VersionStampPlugin` |
 

@@ -45,6 +45,27 @@ Available placeholders:
 | `__VENV_DIR_SH__`, `__VENV_BIN_PATH_SH__`, `__VENV_PROMPT_SH__` | shell-quoted forms | POSIX sh |
 | `__VENV_DIR_PS__`, `__VENV_PROMPT_PS__` | PowerShell-quoted forms | PowerShell |
 | `__VENV_DIR_FISH__`, `__VENV_PROMPT_FISH__` | fish-quoted forms | fish |
+| `__VENV_PROMPT_ESC__`, `__VENV_NAME_ESC__`, `__VENV_DIR_ESC__` | escaped for use *inside* a double-quoted string | POSIX sh / fish |
+| `__VENV_PROMPT_CSH__`, `__VENV_NAME_CSH__`, `__VENV_DIR_CSH__` | escaped for use inside a double-quoted string | csh / tcsh |
+| `__VENV_PROMPT_PS_ESC__` | escaped for use inside a double-quoted string | PowerShell |
+| `__VENV_PROMPT_NU__`, `__VENV_DIR_NU__` | escaped for use inside a double-quoted / raw string | Nushell |
+| `__VENV_PROMPT_BAT__`, `__VENV_DIR_BAT__` | escaped for use inside `set "VAR=…"` | cmd.exe |
+| `__VENV_PROMPT_PY__` | escaped for use inside a Python string literal | Python |
+
+There are two families of placeholders, and picking the wrong one is a
+common mistake:
+
+- **Fully quoted** (`__VENV_PROMPT_SH__`, `__VENV_PROMPT_PS__`, …) include
+  the surrounding quotes. Use them where the value stands alone as one
+  shell word: `VIRTUAL_ENV=__VENV_DIR_SH__`.
+- **Escaped** (`__VENV_PROMPT_ESC__`, `__VENV_PROMPT_PS_ESC__`, …) escape
+  only the characters that would otherwise be interpreted, and leave the
+  quotes to the template. Use them where the value is substituted *into*
+  an existing quoted string: `PS1="(__VENV_PROMPT_ESC__) $PS1"`.
+
+Always use one of these two families for anything derived from user input.
+The raw `__VENV_PROMPT__` placeholder performs no escaping at all and must
+not be used for values a user can influence.
 
 If a shell needs a placeholder in a new quoting style, add a `_xxx_quote`
 helper to `Activator` and expose a `__VENV_*__XXX__` key — do not quote in
