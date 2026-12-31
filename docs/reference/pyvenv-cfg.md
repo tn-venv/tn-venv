@@ -47,4 +47,11 @@ tn-venv-version = your.release.version
 `executable` / `base-executable` point at the executable *file*. Tools that
 parse `pyvenv.cfg` (including CPython itself) rely on `home` first, so
 tn-venv never deviates from the standard there.
+
+Because `home` is what CPython's `site` module uses to derive
+`sys.base_prefix`, tn-venv always writes the directory that *actually
+contains* the base executable — never a sibling directory that merely
+shares a version prefix. Installations that keep `cpython-3.14` and
+`cpython-3.14.7` side by side (uv does) would otherwise produce a
+`home` that points at the wrong one.
 ```

@@ -56,15 +56,10 @@ class Creator:
 
     # -- public API ---------------------------------------------------------
     def create(self) -> CreatorContext:
-        if os.pathsep in str(self.dest):
-            raise CreateError(
-                f"refusing to create a virtual environment in {str(self.dest)!r} "
-                f"because it contains the PATH separator {os.pathsep!r}"
-            )
-        if self.clear and self.dest.exists():
-            self.report.debug(f"clearing existing directory {self.dest}")
-            rmtree(self.dest)
+        self._check_destination()
         self._check_not_nested()
+        if self.clear and self.dest.exists():
+            self._clear_destination()
         ctx = self.create_context()
         self.ensure_directories(ctx)
         self.setup_python(ctx)
@@ -73,6 +68,67 @@ class Creator:
         return ctx
 
     # -- guards ---------------------------------------------------------------
+    def _check_destination(self) -> None:
+        """Reject destinations that could never be a sane environment."""
+        if os.pathsep in str(self.dest):
+            raise CreateError(
+                f"refusing to create a virtual environment in {str(self.dest)!r} "
+                f"because it contains the PATH separator {os.pathsep!r}"
+            )
+        if self._is_dangerous_target():
+            raise CreateError(
+                f"refusing to create a virtual environment in {str(self.dest)!r}: "
+                "this is a filesystem root or the user's home directory"
+            )
+
+    def _is_dangerous_target(self) -> bool:
+        """``True`` for filesystem roots and the user's home directory."""
+        try:
+            resolved = self.dest.resolve()
+        except OSError:  # pragma: no cover - unresolvable path
+            return False
+        # A filesystem root: "C:\\" or "/" — it has no parent directory.
+        if resolved.parent == resolved:
+            return True
+        try:
+            home = Path.home().resolve()
+        except (OSError, RuntimeError):  # pragma: no cover - exotic setups
+            return False
+        return resolved == home
+
+    def _clear_destination(self) -> None:
+        """Remove the destination, but only when it really is an environment.
+
+        ``--clear`` used to ``rmtree`` the destination unconditionally, which
+        meant ``tn-venv . --clear`` inside a source checkout silently deleted
+        the project.  Clearing is now restricted to directories that carry a
+        ``pyvenv.cfg`` — the marker of a virtual environment.  Any other
+        non-empty directory is refused with an explicit error.
+        """
+        cfg = self.dest / "pyvenv.cfg"
+        if not cfg.exists():
+            leftovers = self._directory_contents()
+            if leftovers:
+                listing = ", ".join(sorted(leftovers)[:10])
+                more = " …" if len(leftovers) > 10 else ""
+                raise CreateError(
+                    f"refusing to clear {str(self.dest)!r}: it is not a virtual "
+                    "environment (no pyvenv.cfg) and it contains "
+                    f"{listing}{more}. Point --clear at the environment "
+                    "directory, or remove it yourself if that is what you want."
+                )
+            # Nothing to clear — an empty directory is fine to reuse.
+            self.report.debug(f"nothing to clear in {self.dest}")
+            return
+        self.report.debug(f"clearing existing environment {self.dest}")
+        rmtree(self.dest)
+
+    def _directory_contents(self) -> list[str]:
+        try:
+            return [entry.name for entry in self.dest.iterdir()]
+        except OSError:  # pragma: no cover - unreadable directory
+            return []
+
     def _check_not_nested(self) -> None:
         if self.dest.exists() and not self.clear and not self.upgrade:
             cfg = self.dest / "pyvenv.cfg"
@@ -126,8 +182,16 @@ class Creator:
 
     # -- pyvenv.cfg ------------------------------------------------------------
     def create_configuration(self, ctx: CreatorContext) -> None:
+        # PEP 405: ``home`` is the directory of the *base* interpreter, and
+        # CPython's ``site`` module derives ``sys.base_prefix`` from it.  It
+        # must therefore be the directory that actually contains the base
+        # executable — not a sibling directory that happens to share a
+        # version prefix (uv, for instance, keeps "cpython-3.14" and
+        # "cpython-3.14.7" side by side).
+        base_exe = os.path.realpath(self.python.base_executable)
+        home = os.path.dirname(base_exe) or self.python.base_dir
         lines = [
-            f"home = {self.python.base_dir}",
+            f"home = {home}",
             f"implementation = {self.python.implementation}",
             f"version_info = {self.python.version_str}",
             f"include-system-site-packages = {'true' if self.system_site_packages else 'false'}",
@@ -135,7 +199,6 @@ class Creator:
         ]
         if self.prompt is not None:
             lines.append(f"prompt = {self.prompt!r}")
-        base_exe = os.path.realpath(self.python.base_executable)
         lines.append(f"executable = {base_exe}")
         lines.append(f"base-executable = {base_exe}")
         if self.command:
@@ -152,6 +215,14 @@ class Creator:
             return
         if self.scm_ignore == "git":
             target = ctx.env_dir / ".gitignore"
+            if target.exists():
+                # Never clobber a .gitignore the user (or another tool)
+                # wrote: replacing it with "*" would silently hide every
+                # file in the directory from git.  Leave it alone.
+                self.report.debug(
+                    f"keeping existing {target.name} (not overwriting it)"
+                )
+                return
             target.write_text(
                 "# created by tn-venv — ignore everything in this directory\n*\n",
                 encoding="utf-8",

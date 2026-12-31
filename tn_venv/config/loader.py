@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import configparser
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
 from ..errors import ConfigError
-from .spec import OPTION_SPECS, coerce_value
+from .spec import OPTION_SPECS, OptionSpec, coerce_value
 
 try:
     import tomllib
@@ -121,21 +122,76 @@ def load_file_config(path: Path | None) -> dict[str, Any]:
 
 def _map_keys(
     raw: dict[str, Any], *, source: str
-) -> dict[str, Any]:  # FIXME: source parameter dosn't used
-    """Translate config keys (kebab-case) into option dests with coercion."""
-    by_config_key = {
-        spec.config_key: spec for spec in OPTION_SPECS.values() if not spec.cli_only
-    }
-    by_dest = {spec.dest: spec for spec in OPTION_SPECS.values() if not spec.cli_only}
+) -> dict[str, Any]:
+    """Translate config keys (kebab-case) into option dests with coercion.
+
+    *source* names the file the keys came from; it is used in the warning
+    emitted for keys that look like a tn-venv option but are not known.
+    """
+    by_config_key: dict[str, OptionSpec] = {}
+    by_dest: dict[str, OptionSpec] = {}
+    for option in OPTION_SPECS.values():
+        if option.cli_only:
+            continue
+        by_dest[option.dest] = option
+        for key in option.config_keys:
+            by_config_key[key] = option
     out: dict[str, Any] = {}
     for key, value in raw.items():
-        norm = key.replace("_", "-")
-        spec = by_config_key.get(norm) or by_dest.get(norm.replace("-", "_"))
+        norm = key.replace("_", "-").lower()
+        spec: OptionSpec | None = by_config_key.get(norm) or by_dest.get(
+            norm.replace("-", "_")
+        )
         if spec is None:
-            # ignore unknown keys silently in shared files like pyproject.toml
+            # Unknown keys are ignored silently in shared files like
+            # pyproject.toml — but a key that is *nearly* a known option is
+            # almost certainly a typo, so warn about it.
+            _warn_unknown_key(norm, source=source)
             continue
-        out[spec.dest] = coerce_value(spec, value)  # See #7
+        out[spec.dest] = coerce_value(spec, value)
     return out
+
+
+def _warn_unknown_key(key: str, *, source: str) -> None:
+    """Warn about config keys that look like a tn-venv option but are not.
+
+    A typo like ``seed-package`` or ``with = [...]`` (before the alias
+    existed) used to be dropped silently, so the corresponding option was
+    never applied and the user was left with a silently wrong environment.
+    """
+    known = {
+        alt
+        for spec in OPTION_SPECS.values()
+        if not spec.cli_only
+        for alt in spec.config_keys
+    }
+    if key in known:
+        return
+    # Cheap similarity check: is the key one edit away from a known one?
+    for candidate in known:
+        if _is_close(key, candidate):
+            print(
+                f"warning: {source}: unknown option {key!r} "
+                f"(did you mean {candidate!r}?)",
+                file=sys.stderr,
+            )
+            return
+
+
+def _is_close(a: str, b: str) -> bool:
+    """Whether two strings differ by at most one edit (Levenshtein ≤ 1)."""
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if a == b:
+        return True
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) == 1
+    # One is longer by exactly one character.
+    shorter, longer = (a, b) if len(a) < len(b) else (b, a)
+    i = 0
+    while i < len(shorter) and shorter[i] == longer[i]:
+        i += 1
+    return shorter[i:] == longer[i + 1 :]
 
 
 def load_env_config(environ: dict[str, str] | None = None) -> dict[str, Any]:

@@ -6,8 +6,79 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **`--clear` no longer deletes a directory that is not a virtual
+  environment.** Previously the destination was removed unconditionally, so
+  `tn-venv . --clear` inside a source checkout silently deleted the
+  project. Clearing now requires a `pyvenv.cfg`; any other non-empty
+  directory is refused with an error that lists what was found. An empty
+  directory is still accepted.
+- **Creation refuses filesystem roots and the user's home directory.**
+  `tn-venv C:\` and `tn-venv ~` now fail immediately with an explanatory
+  message instead of writing an environment into a system location.
+- **An existing `.gitignore` is no longer overwritten.** With the default
+  `--scm-ignore git`, tn-venv used to replace the destination's
+  `.gitignore` with a blanket `*`, which silently hid every file in that
+  directory from git — including source code. The file is now created only
+  when it does not already exist.
+- **`--pip`, `--setuptools` and `--wheel` no longer swallow the
+  destination.** `tn-venv --pip myenv` parsed `myenv` as a pip version and
+  created the environment in the default `.venv` instead. A value that does
+  not look like a version is now treated as the positional destination;
+  real versions keep working (`--pip 24.0`), as does the explicit
+  `--pip=24.0` form.
+- **The documented `--activators -fish` exclusion syntax works again.**
+  argparse rejected the leading `-` with "expected one argument"; the
+  argument list is now normalised before parsing, so both
+  `--activators -fish` and `--activators=-fish` work.
+- **The `with` config key is honoured.** `with = ["requests"]` in
+  `pyproject.toml` / `tn-venv.ini` was silently discarded because the
+  option's destination is `seed_packages`. The key now maps correctly;
+  `packages` and `seed-packages` are accepted as aliases.
+- **Unknown config keys that are a typo away from a real option now warn.**
+  The warning names the file, the offending key, and the closest match.
+  Genuinely foreign keys (a `[tool.black]` section, say) stay silent.
+- **`pyvenv.cfg`'s `home` key points at the directory that actually
+  contains the base executable.** It used to point at a sibling directory
+  that merely shared a version prefix (uv keeps `cpython-3.14` and
+  `cpython-3.14.7` side by side). Because CPython's `site` module derives
+  `sys.base_prefix` from `home`, the previous value could point at the
+  wrong installation.
+- **The `command` recorded in `pyvenv.cfg` reflects the real invocation.**
+  It was built from `sys.argv`, so a programmatic call
+  (`tn_venv.cli_run([...])`, `create_venv(...)`) recorded the *host*
+  program's arguments — potentially including secrets — instead of
+  tn-venv's own.
+- **A lock file that cannot be created fails fast.** When the destination
+  is not writable, creation used to spin for the full 120-second timeout
+  and then report a confusing "timed out waiting for lock". It now fails
+  immediately with a message naming the path.
+- **`--dry-run` no longer prints internal bookkeeping fields**
+  (`command`, `config_file`).
+- The discovery sort order now matches its documented intent: the newest
+  version wins, and among equally new candidates the interpreter that is
+  already running is preferred.
+- `shutil.rmtree` is called with `onexc=` on Python ≥ 3.12, avoiding the
+  deprecated `onerror=` argument.
+
+### Added
+- `--clear` and destination validation now have dedicated regression tests
+  covering source-directory protection, root/home refusal, and empty
+  directories.
+- A "Safety rails" section in `README.md` listing every destructive-action
+  guard.
+- The test suite runs on Windows and macOS in CI, not just Linux. The
+  Windows creator, the PEP 514 registry and `py` launcher providers, and
+  the VT-processing code are a large part of the codebase and were
+  previously never exercised by CI.
+- `OptionSpec.config_aliases` / `OptionSpec.config_keys` so an option can
+  declare additional config-file spellings.
+
 ### Changed
 - Delete ``Ships `pip`, `setuptools`, `wheel` after creation`` field in `READNE.md`.
+- The mypy CI job creates its environment with `python -m venv` instead of
+  with tn-venv — the tool under test should not be responsible for the
+  environment the type check runs in.
 
 ## [1.3.0] — 2026-12-12
 

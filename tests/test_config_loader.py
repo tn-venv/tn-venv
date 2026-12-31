@@ -129,6 +129,62 @@ def test_load_file_ignores_unknown_keys(tmp_path: Path) -> None:
     assert out["clear"] is True
 
 
+# -- the "with" alias --------------------------------------------------------
+
+
+def test_load_file_pyproject_with_alias(tmp_path: Path) -> None:
+    """The documented ``with = [...]`` key must map to ``seed_packages``."""
+    pp = tmp_path / "pyproject.toml"
+    pp.write_text(
+        '[tool.tn-venv]\nwith = ["requests", "click"]\n', encoding="utf-8"
+    )
+    out = load_file_config(pp)
+    assert out["seed_packages"] == ["requests", "click"]
+
+
+def test_load_file_pyproject_seed_packages_key_still_works(tmp_path: Path) -> None:
+    pp = tmp_path / "pyproject.toml"
+    pp.write_text(
+        '[tool.tn-venv]\nseed-packages = ["rich"]\n', encoding="utf-8"
+    )
+    out = load_file_config(pp)
+    assert out["seed_packages"] == ["rich"]
+
+
+def test_load_file_ini_with_alias(tmp_path: Path) -> None:
+    ini = tmp_path / "tn-venv.ini"
+    ini.write_text("[tn-venv]\nwith = requests,click\n", encoding="utf-8")
+    out = load_file_config(ini)
+    assert out["seed_packages"] == ["requests", "click"]
+
+
+def test_load_file_warns_on_near_miss_key(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A typo must not be swallowed silently."""
+    ini = tmp_path / "tn-venv.ini"
+    ini.write_text("[tn-venv]\nseed-package = requests\n", encoding="utf-8")
+    out = load_file_config(ini)
+    assert "seed_packages" not in out
+    captured = capsys.readouterr()
+    assert "seed-package" in captured.err
+    assert "seed-packages" in captured.err
+
+
+def test_load_file_stays_quiet_for_genuinely_unknown_key(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Shared files (pyproject.toml) may carry other tools' keys."""
+    pp = tmp_path / "pyproject.toml"
+    pp.write_text(
+        '[tool.tn-venv]\nclear = true\n[tool.black]\nline-length = 88\n',
+        encoding="utf-8",
+    )
+    load_file_config(pp)
+    captured = capsys.readouterr()
+    assert captured.err == ""
+
+
 def test_load_file_setup_cfg(tmp_path: Path) -> None:
     cfg = tmp_path / "setup.cfg"
     cfg.write_text(

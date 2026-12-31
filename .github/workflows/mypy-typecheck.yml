@@ -20,9 +20,10 @@ jobs:
         run: pip install mypy
 
       - name: Create venv
+        # Use the stdlib venv here, not tn-venv: the tool under test must
+        # not be responsible for the environment the type check runs in.
         run: |
-          pip install tn-venv
-          tn-venv
+          python -m venv .venv
 
       - name: Run Mypy Check
         run: |

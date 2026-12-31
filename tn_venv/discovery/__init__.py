@@ -114,9 +114,12 @@ def _match_spec(spec: InterpreterSpec, *, report: Reporter) -> PythonInfo:
             matches.append((info, cand))
     if not matches:
         raise InterpreterNotFoundError(spec.raw or spec.describe(), tried=tried)
-    # prefer exact patch matches, then the newest version, current-python first
+    # Prefer the newest version; among equally new candidates prefer the
+    # interpreter that is already running (source == "current"), because it
+    # is guaranteed to be usable.  ``reverse=True`` on the version tuple and
+    # ``not is_current`` on the flag both express "highest first".
     matches.sort(
-        key=lambda m: (m[0].version_info, m[1].source == "current"), reverse=True
+        key=lambda m: (m[0].version_info, m[1].source != "current"), reverse=True
     )
     info, cand = matches[0]
     report.debug(f"spec {spec.raw!r} matched {info.executable} via {cand.source}")

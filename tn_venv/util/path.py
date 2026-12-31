@@ -51,13 +51,27 @@ def _on_rm_error(func, path, exc_info):  # pragma: no cover - windows only annoy
         pass
 
 
+def _on_rm_exc(func, path, exc):  # pragma: no cover - windows only annoyance
+    """``onexc`` flavour of :func:`_on_rm_error` (Python 3.12+)."""
+    try:
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    except OSError:
+        pass
+
+
 def rmtree(path: Path) -> None:
     """Recursively delete *path*, tolerating read-only files."""
     if path.is_symlink() or path.is_file():
         path.unlink(missing_ok=True)
         return
     if path.exists():
-        shutil.rmtree(path, onerror=_on_rm_error)
+        # ``onerror`` is deprecated since Python 3.12 in favour of ``onexc``,
+        # which receives the exception instead of an exc_info triple.
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(path, onexc=_on_rm_exc)
+        else:  # pragma: no cover - Python 3.11 only
+            shutil.rmtree(path, onerror=_on_rm_error)
 
 
 def copytree(src: Path, dst: Path, *, symlinks: bool = True) -> None:

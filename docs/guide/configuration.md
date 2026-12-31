@@ -37,7 +37,9 @@ qualifies:
 | `setup.cfg` | it contains a `[tn_venv]` section |
 
 Unknown keys inside these files are **ignored**, so a shared
-`pyproject.toml` can carry sections for other tools without conflict.
+`pyproject.toml` can carry sections for other tools without conflict. A key
+that is only a typo away from a real option (`seed-package` instead of
+`seed-packages`) produces a warning naming the closest match.
 
 ## pyproject.toml
 
@@ -52,7 +54,9 @@ upgrade-pip = true
 ```
 
 Keys are written kebab-case or snake_case; TOML native types (`bool`,
-`str`, arrays) are accepted as-is.
+`str`, arrays) are accepted as-is. `with` is the documented spelling for
+the `--with` option; `packages` and `seed-packages` are accepted as
+aliases.
 
 ## tn-venv.ini
 
@@ -118,7 +122,6 @@ $ TN_VENV_PROMPT=demo tn-venv --dry-run
   quiet                    = 0
   verbose                  = 0
   color                    = None
-  command                  = 'python.exe -m tn_venv --dry-run =demo'
 ```
 
 This is the authoritative way to answer "why is my prompt `demo`?" — work

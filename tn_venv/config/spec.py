@@ -28,6 +28,11 @@ class OptionSpec:
     env: str | None = None  # explicit env var override
     optional_const: str | None = None  # const value for optional_str flags
     cli_only: bool = False  # never read from env / config files
+    #: Extra config-file keys that map to this option.  The primary key is
+    #: :attr:`config_key`; aliases let documented spellings such as ``with``
+    #: (for ``--with``) work in config files even though the option's
+    #: destination is ``seed_packages``.
+    config_aliases: tuple[str, ...] = ()
 
     @property
     def env_name(self) -> str:
@@ -36,6 +41,11 @@ class OptionSpec:
     @property
     def config_key(self) -> str:
         return self.dest.replace("_", "-")
+
+    @property
+    def config_keys(self) -> tuple[str, ...]:
+        """Every config-file key that maps to this option."""
+        return (self.config_key, *self.config_aliases)
 
 
 SPECS: tuple[OptionSpec, ...] = (
@@ -168,6 +178,7 @@ SPECS: tuple[OptionSpec, ...] = (
         kind="append",
         default=None,
         env="TN_VENV_SEED_PACKAGES",
+        config_aliases=("with", "packages"),
         metavar="PKG",
         help="install extra packages into the environment after seeding; "
         "any pip requirement specifier works; repeatable",

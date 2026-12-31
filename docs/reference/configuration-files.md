@@ -49,7 +49,7 @@ are not read from files.
 | `wheel` | bool or version | `true` |
 | `extra-search-dir` | list | `["/srv/wheels"]` |
 | `offline` | bool | `false` |
-| `with` / `seed-packages` | list | `["requests"]` |
+| `with` / `packages` / `seed-packages` | list | `["requests"]` |
 | `requirements` | list | `["dev-requirements.txt"]` |
 | `activators` | list or string | `"powershell,batch"` |
 | `prompt` | string | `"my-project"` |
@@ -59,6 +59,19 @@ are not read from files.
 
 Unknown keys are ignored, so shared files (notably `pyproject.toml`) may
 contain other tools' sections without errors.
+
+### Typos are reported
+
+A key that is *nearly* a known option is almost certainly a mistake, so it
+produces a warning on stderr naming the closest match:
+
+```console
+$ tn-venv --dry-run
+warning: pyproject.toml: unknown option 'seed-package' (did you mean 'seed-packages'?)
+```
+
+Keys that have nothing to do with tn-venv (a `[tool.black]` section, say)
+stay silent.
 
 ## Type coercion
 

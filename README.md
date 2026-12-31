@@ -87,12 +87,12 @@ tn-venv --dry-run
 
 | Flag | Description |
 |---|---|
-| `--clear` | Delete the destination directory before creating. |
+| `--clear` | Delete the destination directory before creating. Only ever removes a real virtual environment (one with a `pyvenv.cfg`) — a source checkout is refused, not deleted. |
 | `--upgrade` | Upgrade an existing environment in place (keep installed packages). |
 | `--system-site-packages` | Give the environment access to the system site-packages. |
 | `--symlinks` / `--no-symlinks` | Symlink the interpreter binaries (default on POSIX). |
 | `--copies` / `--no-copies` | Copy the interpreter binaries (default on Windows). |
-| `--scm-ignore {git,none}` | Write a source-control ignore file (default: `git`). |
+| `--scm-ignore {git,none}` | Write a source-control ignore file (default: `git`). An existing `.gitignore` is never overwritten. |
 
 ### Seeder options
 
@@ -100,7 +100,7 @@ tn-venv --dry-run
 |---|---|
 | `--seeder {pip,none}` | Package installer to seed the environment with (default: `pip`). |
 | `--no-pip` / `--without-pip` | Skip pip installation. |
-| `--pip [VERSION]` | Pip version to install. Omit value for the latest release (`--pip` ≡ `--pip latest`), pass a version to pin (`--pip 24.0`). |
+| `--pip [VERSION]` | Pip version to install. Omit value for the latest release (`--pip` ≡ `--pip latest`), pass a version to pin (`--pip 24.0`). A value that does not look like a version is treated as the destination. |
 | `--upgrade-pip` | Upgrade pip to the latest release from the package index. |
 | `--setuptools [VERSION]` | Install setuptools (optionally pinned). Not bundled on Python ≥ 3.12. |
 | `--wheel [VERSION]` | Install wheel (optionally pinned). |
@@ -173,6 +173,10 @@ with = ["requests", "click"]
 upgrade-pip = true
 ```
 
+`with` is the documented spelling for `--with`; `packages` and
+`seed-packages` work too. A key that is a typo away from a real option
+(`seed-package`) produces a warning instead of being dropped silently.
+
 ### `tn-venv.ini`
 
 ```ini
@@ -195,6 +199,20 @@ export TN_VENV_CLEAR=1
 export TN_VENV_NO_PIP=0
 export TN_VENV_ACTIVATORS=powershell,batch
 ```
+
+## Safety rails
+
+A virtual-environment tool deletes directories and writes files that affect
+your VCS, so tn-venv is deliberately conservative:
+
+| Situation | What tn-venv does |
+|---|---|
+| `--clear` on a directory that is **not** a virtual environment | **Refuses** and lists what it found — your source is never deleted |
+| `--clear` on a filesystem root (`C:\`, `/`) or your home directory | **Refuses** |
+| A `.gitignore` already exists in the destination | **Keeps it** — never replaced with `*` |
+| A config key that is a typo of a real option | **Warns** and names the closest match |
+| `--pip myenv` (a value that is not a version) | Treats `myenv` as the **destination**, not a pip version |
+| Two processes creating the same environment | Serialised by an inter-process lock |
 
 ## Python API
 

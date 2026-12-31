@@ -19,6 +19,14 @@ One hard rule: the destination path must not contain the platform's `PATH`
 separator (`;` on Windows, `:` on POSIX). Such a path would corrupt every
 activation script, so creation is refused up front with exit code 1.
 
+Two more destinations are refused outright, because writing an environment
+there would be catastrophic rather than merely wrong:
+
+- a **filesystem root** (`C:\`, `/`);
+- the **user's home directory**.
+
+Both fail with exit code 1 and an explanatory message.
+
 ## Upgrade in place
 
 ```console
@@ -39,14 +47,42 @@ creates it — the flag is idempotent.
 $ tn-venv .venv --clear
 ```
 
-`--clear` deletes the entire destination directory — including
-`site-packages` and anything else you left in it — before creating the
-fresh environment. On Windows, read-only files are made writable during
-deletion, so checked-out or locked-against-deletion artifacts do not block
-recreation.
+`--clear` deletes the destination directory — including `site-packages` and
+anything else you left in it — before creating the fresh environment. On
+Windows, read-only files are made writable during deletion, so checked-out
+or locked-against-deletion artifacts do not block recreation.
+
+````{warning}
+`--clear` only ever removes a **virtual environment**. The destination must
+contain a `pyvenv.cfg`; otherwise the command refuses and tells you why:
+
+```console
+$ tn-venv . --clear
+error: refusing to clear '/home/me/project': it is not a virtual environment
+(no pyvenv.cfg) and it contains main.py, README.md. Point --clear at the
+environment directory, or remove it yourself if that is what you want.
+```
+
+This guard exists because `tn-venv . --clear` in a source checkout would
+otherwise delete the project itself.
+````
+
+An **empty** directory with no `pyvenv.cfg` is accepted and reused — there
+is nothing there to lose.
 
 When `--clear` and `--upgrade` are combined, `--clear` wins: the directory
 is removed first and `--upgrade` becomes a no-op.
+
+## The `.gitignore` tn-venv writes
+
+With `--scm-ignore git` (the default) tn-venv writes a `.gitignore`
+containing `*` into the environment directory so the environment is never
+committed by accident.
+
+**An existing `.gitignore` is never overwritten.** If the destination
+already has one — because you wrote it, or because another tool did — it is
+left exactly as it is. Overwriting it with `*` would silently hide every
+file in that directory from git, including source code.
 
 (concurrency-locking)=
 ## Concurrency and locking
@@ -63,6 +99,9 @@ Every creation runs under an inter-process file lock named
   can never wedge a directory forever.
 - When the timeout expires, creation fails with a `LockError`
   (exit code 1) that names the lock file.
+- If the lock file **cannot be created at all** — typically because the
+  destination is not writable — creation fails immediately with a
+  `LockError` naming the path, instead of waiting for the full timeout.
 
 The lock is released whether creation succeeds, fails, or is interrupted.
 

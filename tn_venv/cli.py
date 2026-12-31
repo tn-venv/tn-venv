@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -20,6 +21,23 @@ from .session import Options, merge_config, run_session
 from .version import __version__
 
 PROG = "tn-venv"
+
+#: Version-like tokens that may legitimately follow an option that accepts an
+#: optional value (``--pip``, ``--setuptools``, ``--wheel``).  Anything that
+#: does *not* look like a version is treated as the positional destination
+#: instead — see :func:`_normalize_optional_value_args`.
+_VERSION_LIKE = re.compile(r"^\d+(?:\.\d+)*(?:[.\-_]?[A-Za-z][0-9A-Za-z.\-_]*)?$")
+
+#: Special values the seeder understands for the optional-version options.
+_KNOWN_VERSION_WORDS = frozenset({"latest", "bundled"})
+
+#: Options whose value may be given with ``--flag=value`` only, because a
+#: bare ``--flag`` already has a meaning (the "latest"/"bundled" default).
+_OPTIONAL_VALUE_DESTS = frozenset({"pip", "setuptools", "wheel"})
+
+#: Bookkeeping fields on :class:`~tn_venv.session.Options` that are not user
+#: facing options and are therefore hidden from ``--dry-run`` output.
+_INTERNAL_OPTION_FIELDS = frozenset({"command", "config_file"})
 
 _EPILOG = """\
 configuration precedence: CLI > TN_VENV_* env vars > config file > defaults.
@@ -50,6 +68,81 @@ class _Parser(argparse.ArgumentParser):
             sep = "" if (self.epilog or "").endswith("\n") else "\n"
             self.epilog = (self.epilog or "") + sep + extra
         return super().format_help()
+
+
+def _looks_like_version(token: str) -> bool:
+    """Whether *token* plausibly is a pip/setuptools/wheel version."""
+    if token.lower() in _KNOWN_VERSION_WORDS:
+        return True
+    return bool(_VERSION_LIKE.match(token))
+
+
+def _optional_const_for(flag: str) -> str:
+    """The value an optional-value flag falls back to when given bare."""
+    dest = flag.lstrip("-")
+    spec = OPTION_SPECS.get(dest)
+    if spec is not None and spec.optional_const is not None:
+        return spec.optional_const
+    return "latest"
+
+
+def _normalize_optional_value_args(argv: list[str]) -> list[str]:
+    """Rewrite ``--flag VALUE`` into ``--flag=VALUE`` for optional-value flags.
+
+    argparse's ``nargs="?"`` swallows the *next* token unconditionally, so
+    ``tn-venv --pip myenv`` used to parse ``myenv`` as the pip version and
+    silently fall back to the default destination.  The same problem made
+    ``--activators -fish`` (documented exclusion syntax) fail with
+    "expected one argument", because argparse treats ``-fish`` as an option.
+
+    Both are fixed here, before argparse sees the arguments:
+
+    * For the optional-version flags, a following token is only consumed as
+      the value when it actually looks like a version; otherwise it is left
+      alone so argparse sees it as the positional destination.
+    * A ``-name`` token directly after ``--activators`` is joined with ``=``
+      so argparse stops treating it as an option.
+
+    ``--flag=value`` written by the user is preserved verbatim.
+    """
+    out: list[str] = []
+    i = 0
+    n = len(argv)
+    while i < n:
+        token = argv[i]
+
+        # --activators: join a following "-name" exclusion onto the flag.
+        if token == "--activators" and i + 1 < n and argv[i + 1].startswith("-"):
+            nxt = argv[i + 1]
+            if not nxt.startswith("--") and nxt != "-":
+                out.append(f"--activators={nxt}")
+                i += 2
+                continue
+
+        # --pip / --setuptools / --wheel: only consume a version-looking value.
+        flag = token.split("=", 1)[0]
+        if (
+            flag in ("--pip", "--setuptools", "--wheel")
+            and "=" not in token
+            and i + 1 < n
+        ):
+            candidate = argv[i + 1]
+            if _looks_like_version(candidate):
+                # A real version: bind it to the flag with "=" so argparse
+                # cannot mis-assign it.
+                out.append(f"{token}={candidate}")
+                i += 2
+                continue
+            # Not a version — it must be the positional destination.  Bind
+            # the flag to its default explicitly ("=" form never consumes
+            # the following token) and leave the destination alone.
+            out.append(f"{token}={_optional_const_for(flag)}")
+            i += 1
+            continue
+
+        out.append(token)
+        i += 1
+    return out
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -153,7 +246,9 @@ def _cli_values(namespace: argparse.Namespace) -> dict[str, object]:
 
 
 def _resolve_options(
-    args: argparse.Namespace, environ: dict[str, str] | None = None
+    args: argparse.Namespace,
+    environ: dict[str, str] | None = None,
+    raw_args: list[str] | None = None,
 ) -> Options:
     environ = environ if environ is not None else dict(os.environ)
     cli = _cli_values(args)
@@ -171,14 +266,25 @@ def _resolve_options(
     dest = args.dest or ".venv"
     options = Options.from_mapping(merged)
     options.dest = Path(dest).expanduser()
-    options.command = _render_command(dest)
+    options.command = _render_command(dest, raw_args)
     if config_path is not None:
         object.__setattr__(options, "config_file", config_path)  # informational
     return options
 
 
-def _render_command(dest: str) -> str:
-    argv = [sys.executable, "-m", "tn_venv", *[a for a in sys.argv[1:] if a != ""]]
+def _render_command(dest: str, raw_args: list[str] | None = None) -> str:
+    """Render the command line that produced this environment.
+
+    *raw_args* is the argument list tn-venv was actually invoked with.  It
+    is threaded through from the CLI instead of reading ``sys.argv`` here,
+    because a programmatic call (``tn_venv.cli_run([...])`` or
+    ``create_venv(...)``) runs inside a host program whose ``sys.argv``
+    belongs to that program — writing those arguments into
+    ``pyvenv.cfg`` would record a bogus (and possibly sensitive) command.
+    """
+    if raw_args is None:
+        raw_args = sys.argv[1:]
+    argv = [sys.executable, "-m", "tn_venv", *[a for a in raw_args if a != ""]]
     if dest not in argv:
         argv.append(dest)
     return " ".join(argv)
@@ -401,7 +507,10 @@ def cli_run(
         del _self
 
     parser = build_parser()
-    namespace = parser.parse_args(args)
+    # Normalise before parsing: ``--pip DEST`` must not swallow the
+    # destination, and ``--activators -fish`` must not look like an option.
+    raw_args = list(args) if args is not None else sys.argv[1:]
+    namespace = parser.parse_args(_normalize_optional_value_args(raw_args))
 
     # verbosity needed before option resolution for early messages
     verbosity = 1 + int(namespace.verbose or 0) - int(namespace.quiet or 0)
@@ -412,7 +521,7 @@ def cli_run(
             return _list_pythons(reporter)
         if namespace.list_plugins:
             return _list_plugins(reporter)
-        options = _resolve_options(namespace, environ)
+        options = _resolve_options(namespace, environ, raw_args)
         if namespace.dry_run:
             _print_dry_run(options, reporter)
             return 0
@@ -431,7 +540,9 @@ def cli_run(
 
 def _print_dry_run(options: Options, reporter: Reporter) -> None:
     reporter.step("resolved configuration (dry run — nothing created)")
-    for field_name, field_def in options.__dataclass_fields__.items():  # type: ignore[attr-defined]
+    for field_name in options.__dataclass_fields__:  # type: ignore[attr-defined]
+        if field_name in _INTERNAL_OPTION_FIELDS:
+            continue
         value = getattr(options, field_name)
         reporter.info(f"  {field_name:24} = {value!r}")
 

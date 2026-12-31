@@ -92,14 +92,31 @@ class FileLock:
             )
         except FileExistsError:
             return False
-        except OSError:
-            # directory does not exist yet / permissions — create parent then retry once
+        except OSError as exc:
+            # The lock file could not be created.  Two common reasons:
+            #
+            # * the parent directory does not exist yet — create it and retry;
+            # * we lack permission (e.g. the destination is a filesystem root
+            #   such as "C:\\" or the user's home directory) — retrying would
+            #   only spin until the timeout, so fail fast with a clear message.
             try:
                 self.lock_path.parent.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
+            try:
                 self._fd = os.open(
                     str(self.lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY
                 )
-            except OSError:
+            except OSError as retry_exc:
+                if isinstance(retry_exc, PermissionError) or isinstance(
+                    exc, PermissionError
+                ):
+                    raise LockError(
+                        f"cannot create the lock file {str(self.lock_path)!r}: "
+                        f"{retry_exc}. The destination directory is probably not "
+                        "writable — pick a different location for the "
+                        "environment."
+                    ) from retry_exc
                 return False
         os.write(self._fd, self._payload())
         return True

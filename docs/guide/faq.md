@@ -25,6 +25,25 @@ containing `*` into the environment directory (disable with
 Recreate environments from a requirements file instead:
 `tn-venv .venv --clear -r requirements.txt`.
 
+If a `.gitignore` already exists in that directory, tn-venv leaves it
+exactly as it is — replacing it with `*` would hide your source code from
+git without telling you.
+
+## Is `--clear` safe to run in my project directory?
+
+No — and that is deliberate. `tn-venv . --clear` in a source checkout would
+otherwise delete the project. tn-venv refuses to clear a directory that
+does not contain a `pyvenv.cfg`, and tells you what it found instead:
+
+```console
+$ tn-venv . --clear
+error: refusing to clear '/home/me/project': it is not a virtual environment
+(no pyvenv.cfg) and it contains main.py, README.md. …
+```
+
+Filesystem roots (`C:\`, `/`) and your home directory are refused as
+destinations outright.
+
 ## What does `--upgrade` actually change?
 
 The interpreter binaries (`python.exe`/`pythonw.exe` or the `bin/python*`

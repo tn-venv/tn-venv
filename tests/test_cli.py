@@ -68,6 +68,78 @@ def test_build_parser_pip_optional_value() -> None:
     assert ns2.pip == "24.0"
 
 
+# -- optional-value options must not swallow the destination ----------------
+
+
+@pytest.mark.parametrize("flag", ["--pip", "--setuptools", "--wheel"])
+def test_optional_value_flag_does_not_swallow_dest(flag: str) -> None:
+    """Regression: ``tn-venv --pip myenv`` must not treat *myenv* as a version.
+
+    argparse's ``nargs="?"`` used to consume the following token
+    unconditionally, so the destination was silently lost and the version
+    was nonsense.
+    """
+    parser = cli.build_parser()
+    argv = cli._normalize_optional_value_args([flag, "myenv"])
+    ns = parser.parse_args(argv)
+    assert ns.dest == "myenv"
+    # The flag keeps its documented default.
+    assert getattr(ns, flag.lstrip("-")) == "latest"
+
+
+@pytest.mark.parametrize("flag", ["--pip", "--setuptools", "--wheel"])
+def test_optional_value_flag_still_accepts_version(flag: str) -> None:
+    parser = cli.build_parser()
+    argv = cli._normalize_optional_value_args([flag, "24.0"])
+    ns = parser.parse_args(argv)
+    assert ns.dest is None
+    assert getattr(ns, flag.lstrip("-")) == "24.0"
+
+
+def test_optional_value_flag_keeps_explicit_equals_form() -> None:
+    parser = cli.build_parser()
+    argv = cli._normalize_optional_value_args(["--pip=24.0", "myenv"])
+    ns = parser.parse_args(argv)
+    assert ns.dest == "myenv"
+    assert ns.pip == "24.0"
+
+
+def test_activators_exclusion_survives_argparse() -> None:
+    """Regression: the documented ``--activators -fish`` syntax must work.
+
+    argparse used to reject ``-fish`` as an option-looking token and exit
+    with "expected one argument".
+    """
+    parser = cli.build_parser()
+    argv = cli._normalize_optional_value_args(["--activators", "-fish"])
+    ns = parser.parse_args(argv)
+    assert ns.activators == ["-fish"]
+
+    from tn_venv.create.activators import resolve_activators
+
+    names = [a.name for a in resolve_activators(ns.activators)]
+    assert "fish" not in names
+    assert "bash" in names
+
+
+def test_activators_exclusion_with_equals_form() -> None:
+    parser = cli.build_parser()
+    ns = parser.parse_args(["--activators=-fish"])
+    assert ns.activators == ["-fish"]
+
+
+def test_activators_plain_list_is_untouched() -> None:
+    parser = cli.build_parser()
+    argv = cli._normalize_optional_value_args(["--activators", "powershell,batch"])
+    ns = parser.parse_args(argv)
+    assert ns.activators == ["powershell,batch"]
+
+
+def test_normalize_does_not_mangle_other_flags() -> None:
+    argv = ["-p", "3.12", "--with", "requests", "myenv", "--clear"]
+    assert cli._normalize_optional_value_args(argv) == argv
+
+
 def test_build_parser_no_pip_negation() -> None:
     parser = cli.build_parser()
     ns = parser.parse_args(["--no-pip"])
@@ -197,6 +269,49 @@ def test_resolve_options_no_config_disables_files(
     ns = parser.parse_args(["--no-config", "--dry-run", "/tmp/x"])
     opts = cli._resolve_options(ns)
     assert opts.clear is False  # file absent, no-config honoured
+
+
+# -- the recorded command ----------------------------------------------------
+
+
+def test_render_command_uses_supplied_args(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression: the recorded command must not come from ``sys.argv``.
+
+    A programmatic call runs inside a host program; its ``sys.argv`` was
+    written verbatim into ``pyvenv.cfg``, recording a bogus (and possibly
+    sensitive) command.
+    """
+    monkeypatch.setattr(
+        "sys.argv", ["some-other-tool", "--host-secret=abc", "hostarg"]
+    )
+    rendered = cli._render_command("myenv", ["--prompt", "demo"])
+    assert "host-secret" not in rendered
+    assert "hostarg" not in rendered
+    assert "--prompt demo" in rendered
+    assert "myenv" in rendered
+
+
+def test_resolve_options_records_the_real_arguments(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("sys.argv", ["host", "--host-only"])
+    parser = cli.build_parser()
+    ns = parser.parse_args(["--dry-run", "/tmp/x"])
+    opts = cli._resolve_options(ns, environ={}, raw_args=["--prompt", "demo"])
+    assert "host-only" not in opts.command
+    assert "--prompt demo" in opts.command
+
+
+def test_dry_run_hides_internal_fields(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """``--dry-run`` must not print bookkeeping fields."""
+    rc = cli.cli_run(["--dry-run", "--no-config", str(tmp_path / "env")])
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert "dest" in captured.out
+    assert "command " not in captured.out
+    assert "config_file" not in captured.out
 
 
 # -- --list-plugins ---------------------------------------------------------

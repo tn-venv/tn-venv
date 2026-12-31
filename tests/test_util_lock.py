@@ -105,3 +105,24 @@ def test_lock_creates_parent_dir_on_retry(tmp_path: Path) -> None:
     lock = FileLock(target, timeout=0.5)
     with lock:
         assert lock.lock_path.exists()
+
+
+def test_lock_fails_fast_when_lock_file_cannot_be_created(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A non-writable destination must not spin until the timeout.
+
+    Creating an environment in a directory the user cannot write to (a
+    filesystem root, for example) used to retry for the full timeout and
+    then report a confusing "timed out waiting for lock".
+    """
+    target = tmp_path / "env"
+
+    def _deny(*args, **kwargs):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr("tn_venv.util.lock.os.open", _deny)
+    lock = FileLock(target, timeout=5.0)
+    with pytest.raises(LockError) as excinfo:
+        lock.acquire()
+    assert "cannot create the lock file" in str(excinfo.value)

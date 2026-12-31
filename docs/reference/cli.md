@@ -41,7 +41,17 @@ appear in this listing, see {doc}`../plugins/quickstart` and
 
 ### `--clear`
 
-Delete `DEST` entirely before creating. Read-only files are handled.
+Delete `DEST` before creating. Read-only files are handled.
+
+For safety, the destination must be a **virtual environment** — it has to
+contain a `pyvenv.cfg`. Pointing `--clear` at a directory that is not one
+(a source checkout, for instance) is refused with exit code 1 and a message
+listing what was found, instead of deleting it. An empty directory is
+accepted, since there is nothing to lose.
+
+Filesystem roots (`C:\`, `/`) and the user's home directory are never
+acceptable destinations.
+
 Environment: `TN_VENV_CLEAR`. Config key: `clear`.
 
 ### `--upgrade`
@@ -94,6 +104,11 @@ over it. Environment: `TN_VENV_NO_PIP`. Config key: `no-pip`.
 Pip version to install. With no value, installs the latest release
 (equivalent to `latest`). With a value, pins `pip==VERSION`. The special
 value `bundled` keeps the `ensurepip`-provided version (the default).
+
+The value must look like a version (`24.0`, `25.1.1`, `latest`,
+`bundled`). Anything else is treated as the positional `DEST`, so
+`tn-venv --pip myenv` creates `./myenv` instead of trying to install a
+package named `myenv`. Use the explicit `--pip=VERSION` form if in doubt.
 Environment: `TN_VENV_PIP`. Config key: `pip`.
 
 ### `--upgrade-pip` / `--no-upgrade-pip`
@@ -147,6 +162,9 @@ Comma-separated activation scripts to generate: `bash`, `batch`,
 `powershell`, `fish`, `csh`, `nushell`, `python`, plus pseudo-names `all`
 and `default`; prefix a name with `-` to exclude it from the default set.
 Repeatable. Default: everything supported on the host platform.
+
+Both spellings of the exclusion syntax work — `--activators -fish` and
+`--activators=-fish`.
 Environment: `TN_VENV_ACTIVATORS`. Config key: `activators`.
 
 ### `--prompt TEXT`

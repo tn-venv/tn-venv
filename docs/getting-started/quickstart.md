@@ -19,7 +19,8 @@ That single command:
    Nushell, and the legacy `activate_this.py`;
 5. installs `pip` into the environment via `ensurepip`;
 6. writes a `.gitignore` containing `*` so the environment is never
-   committed by accident.
+   committed by accident — unless a `.gitignore` already exists there, in
+   which case it is left untouched.
 
 A different destination is given positionally:
 
@@ -100,8 +101,12 @@ is documented in {doc}`../guide/seeding`.
 
 ```console
 $ tn-venv .venv --upgrade    # refresh binaries in place, keep packages
-$ tn-venv .venv --clear      # delete the directory and start over
+$ tn-venv .venv --clear      # delete the environment directory and start over
 ```
+
+`--clear` only removes something that is actually a virtual environment. If
+the directory is not one — a source checkout, say — the command refuses
+instead of deleting it.
 
 The difference between the two, and the lock that guards concurrent runs,
 is explained in {doc}`../guide/lifecycle`.
