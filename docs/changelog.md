@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.0] — 2027-01-01
+
 ### Fixed
 - **`--clear` no longer deletes a directory that is not a virtual
   environment.** Previously the destination was removed unconditionally, so
